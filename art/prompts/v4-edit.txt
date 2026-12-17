@@ -1,0 +1,1 @@
+TASK: EDIT the attached photo (it is the edit target). Change ONLY what is described below. Everything else must remain pixel-for-pixel identical: same cat, same position and size in the frame, same body, same fur pattern, same paws, same lighting, same flat solid chroma green #00FF00 background, same 1536x1024 canvas. Photorealistic result, no text, no shadow. CHANGE: 

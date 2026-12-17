@@ -1,0 +1,6 @@
+build/
+art/archive/
+art/raw/photo.png
+art/raw/*.log
+__pycache__/
+.DS_Store
