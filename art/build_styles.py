@@ -48,6 +48,10 @@ def bounds(rgba, threshold=125):
     return box
 
 
+def visible_area(frame):
+    return np.count_nonzero(np.asarray(frame)[..., 3] >= 125)
+
+
 def read_tiles(path, names, columns=4):
     sheet = Image.open(path).convert("RGBA")
     width, height = sheet.size
@@ -71,21 +75,25 @@ def read_tiles(path, names, columns=4):
         yield name, Image.fromarray(rgba)
 
 
-def register(tile, guide, preserve_aspect=False):
-    """Place each drawing on the original frame's foot line and horizontal anchor."""
+def place(tile, size, box, preserve_aspect=False):
     x0, y0, x1, y1 = bounds(tile)
-    a, b, c, d = bounds(guide)
+    a, b, c, d = box
     sx, sy = (c - a) / (x1 - x0), (d - b) / (y1 - y0)
     if preserve_aspect:
         # Keep the original thumbnail's round or narrow silhouette within the sprite canvas.
         center = (a + c) / 2
-        drawable_width = 2 * (min(center, guide.width - center) - 5)
+        drawable_width = 2 * (min(center, size[0] - center) - 5)
         sx = sy = min(sy, drawable_width / (x1 - x0))
         a = center - (x1 - x0) * sx / 2
     tile = tile.resize((round(tile.width * sx), round(tile.height * sy)), Image.Resampling.LANCZOS)
-    frame = Image.new("RGBA", guide.size)
+    frame = Image.new("RGBA", size)
     frame.paste(tile, (round(a - x0 * sx), round(d - y1 * sy)))
     return frame
+
+
+def register(tile, guide, preserve_aspect=False):
+    """Place each drawing on the original frame's foot line and horizontal anchor."""
+    return place(tile, guide.size, bounds(guide), preserve_aspect)
 
 
 def premultiplied(image):
@@ -127,20 +135,31 @@ def blend_walk(a, b, t, inked):
     return rgba_image(rgba)
 
 
-def scale_sleep(frames):
-    """Keep the same foot line while matching the volume of a seated character."""
-    left, _, right, floor = bounds(frames["sleep_0"])
-    sit_left, _, sit_right, _ = bounds(frames["sit_0"])
+def build_sleep(frames, doze_tile):
+    """Keep the sleeping silhouette compact relative to the seated pose."""
+    breath = [f"sleep_{i}" for i in range(16)]
+    bed = frames[breath[0]]
+    left, _, right, floor = bounds(bed)
     center = (left + right) / 2
-    scale = max(1.28, (sit_right - sit_left) * 0.96 / (right - left))
+    seated_area = visible_area(frames["sit_0"])
+    peak_area = max(visible_area(frames[name]) for name in breath)
+    # Keep the silhouette close to the seated size while the back rises with each breath.
+    scale = min(1.35, (1.05 * seated_area / peak_area) ** 0.5)
     origin = round(center * (1 - scale)), floor - round(floor * scale)
-    for i in range(16):
-        name = f"sleep_{i}"
+    for name in breath:
         frame = frames[name]
         result = Image.new("RGBA", frame.size)
-        enlarged = frame.resize((round(frame.width * scale), round(frame.height * scale)), Image.Resampling.LANCZOS)
-        result.paste(enlarged, origin)
+        resized = frame.resize((round(frame.width * scale), round(frame.height * scale)), Image.Resampling.LANCZOS)
+        result.paste(resized, origin)
         frames[name] = result
+
+    left, top, right, floor = bounds(frames["sleep_0"])
+    width, height = 1.10 * (right - left), 1.09 * (floor - top)
+    x0, y0, x1, y1 = bounds(doze_tile)
+    area = visible_area(doze_tile) * width * height / ((x1 - x0) * (y1 - y0))
+    scale = min(1, (1.08 * seated_area / area) ** 0.5)
+    width, height = width * scale, height * scale
+    frames["doze_0"] = place(doze_tile, bed.size, (center - width / 2, floor - height, center + width / 2, floor))
 
 
 def emit_style(style, guides, lumas, flow):
@@ -162,8 +181,6 @@ def emit_style(style, guides, lumas, flow):
         for i in range(1, count):
             name = f"{sheet}_{i}"
             frames[name] = rgba_image(deform(pixels, lumas[key], lumas[name], flow))
-    scale_sleep(frames)
-
     walk_keys = [*range(0, 60, 10 if crayon else 8), 60]
     for left, right in zip(walk_keys, walk_keys[1:]):
         start, end = frames[f"walk_{left}"], frames[f"walk_{right % 60}"]
@@ -178,8 +195,10 @@ def emit_style(style, guides, lumas, flow):
             change_b = u * u * forward - t * u * backward
             frames[f"walk_{i}"] = blend_walk(remap(a, change_a), remap(b, change_b), t, style != "realistic")
 
-    if set(frames) != set(guides):
-        raise ValueError(f"{style}: missing or unexpected frames {sorted(set(frames) ^ set(guides))}")
+    build_sleep(frames, tiles["land_0"])
+    expected = set(guides) | {"doze_0"}
+    if set(frames) != expected:
+        raise ValueError(f"{style}: missing or unexpected frames {sorted(set(frames) ^ expected)}")
     directory = OUTPUT / style
     directory.mkdir(parents=True, exist_ok=True)
     for name, frame in frames.items():

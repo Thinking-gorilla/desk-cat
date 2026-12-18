@@ -68,12 +68,14 @@ struct Cat {
     static let runStride: CGFloat = 1.5
     static let walkFrames = 60                   // art/build.py 의 WALK_N
     static let breathFrames = 16                 // art/build.py 의 BREATH_N
+    private static let fallAsleepTime: CGFloat = 0.32
     static let chompBeat: CGFloat = 0.42         // 쩝 한 번에 걸리는 시간
     static let halfLength: CGFloat = 0.8         // 몸길이의 절반(키의 배수)
     static let scruff: CGFloat = 1.23            // 들렸을 때 발에서 목덜미까지(키의 배수)
 
     var isGrounded: Bool { ![.hop, .held, .fall].contains(action) }
-    var isMoving: Bool { laser != nil || ![.sit, .groom, .sleep, .pet, .chomp, .stare].contains(action) }
+    var isAsleep: Bool { action == .sleep && time >= Cat.fallAsleepTime }
+    var isMoving: Bool { laser != nil || (!isAsleep && ![.sit, .groom, .pet, .chomp, .stare].contains(action)) }
     var isSummoned: Bool { summonX != nil }
 
     // MARK: 바깥에서 주는 자극
@@ -96,7 +98,8 @@ struct Cat {
     /// 쉬고 있었다면 곧바로 다음 일을 고르게 한다.
     mutating func interrupt() {
         if case .peek = plan { plan = nil }
-        if [.sit, .groom, .sleep, .pet, .chomp, .stretch, .stare].contains(action) || action.isPlayful { enter(.sit, for: 0.1) }
+        if action == .sleep { rise(then: .sit) }
+        else if [.sit, .groom, .pet, .chomp, .stretch, .stare].contains(action) || action.isPlayful { enter(.sit, for: 0.1) }
         if [.walk, .run].contains(action) { targetX = pos.x }
     }
 
@@ -142,6 +145,7 @@ struct Cat {
         case .walk, .run: go(a, to: wanderTarget(in: world, far: a == .run)); zoomiesLeft = a == .run ? 2 : 0
         case .climb: climb(in: world)
         case .fall: perch = nil; pos.y = min(pos.y + height * 4, world.ceilingY); fallHeight = pos.y; velocity = .zero; enter(.fall, for: .infinity)
+        case .sleep where action == .sleep: duration = time + defaultDuration(.sleep)
         case .hop, .held, .land, .crouch, .swat, .stare, .turn, .rise, .settle: break
         default: enter(a, for: defaultDuration(a))
         }
@@ -267,10 +271,10 @@ struct Cat {
         case .stare:
             idle.step(dt: dt)
         case .sleep:
-            if laser != nil, time > 0.6 { enter(.sit, for: 0.3); return }
+            if laser != nil, time > 0.6 { rise(then: .sit); return }
             if time >= duration { enter(.stretch, for: defaultDuration(.stretch)) }
         case .rise:
-            if time >= duration { enter(afterTurn, for: .infinity) }
+            if time >= duration { enter(afterTurn, for: afterTurn.isGait ? .infinity : 0.1) }
         case .climb:
             enter(.sit, for: 1)
         case .turn:
@@ -339,12 +343,14 @@ struct Cat {
             default: frame = 2
             }
             return Pose(sheet: "groom", frame: frame)
-        case .sleep: return loop("sleep", Cat.breathFrames, fps: 5)
+        case .sleep:
+            if !isAsleep { return Pose(sheet: "doze", frame: 0) }
+            return Pose(sheet: "sleep", frame: Int((time - Cat.fallAsleepTime) * 5) % Cat.breathFrames)
         case .stretch:
             switch time / duration {
-            case ..<0.12 where waking: return Pose(sheet: "land", frame: 0)
-            case ..<0.19: return Pose(sheet: "stretch", frame: 0)
-            case ..<0.29, 0.79..<0.89: return Pose(sheet: "stretch", frame: 1)
+            case ..<0.12 where waking: return Pose(sheet: "doze", frame: 0)
+            case ..<0.19 where !waking: return Pose(sheet: "stretch", frame: 0)
+            case ..<0.29 where !waking, 0.79..<0.89: return Pose(sheet: "stretch", frame: 1)
             case ..<0.43: return Pose(sheet: "stretch", frame: 2)
             case ..<0.61: return Pose(sheet: "stretch", frame: 3)
             case ..<0.79: return Pose(sheet: "stretch", frame: 4)
@@ -353,6 +359,7 @@ struct Cat {
         case .hop:
             let t = time / hopDuration
             return Pose(sheet: "run", frame: t < 0.2 ? 3 : t < 0.8 ? 0 : 1)
+        case .rise where waking && time < 0.20: return Pose(sheet: "doze", frame: 0)
         case .rise, .settle: return Pose(sheet: "rise", frame: 0)
         case .turn:
             let t = time / max(duration, 0.1)
@@ -399,7 +406,7 @@ struct Cat {
     // MARK: 행동 고르기
 
     private mutating func enter(_ a: Action, for d: CGFloat) {
-        waking = a == .stretch && action == .sleep
+        waking = (a == .stretch || a == .rise) && action == .sleep
         if !a.isGait || !action.isGait { moveSpeed = 0 }
         action = a
         time = 0
@@ -432,7 +439,13 @@ struct Cat {
     private mutating func go(_ a: Action, to x: CGFloat) {
         targetX = x
         // 앉거나 누워 있었다면 먼저 일어선다.
-        if [.sit, .groom, .sleep, .pet, .chomp].contains(action) { afterTurn = a; enter(.rise, for: 0.28) } else { enter(a, for: .infinity) }
+        if [.sit, .groom, .sleep, .pet, .chomp].contains(action) { rise(then: a) }
+        else { enter(a, for: .infinity) }
+    }
+
+    private mutating func rise(then next: Action) {
+        afterTurn = next
+        enter(.rise, for: action == .sleep ? 0.46 : 0.28)
     }
 
     private mutating func turn(then next: Action) {

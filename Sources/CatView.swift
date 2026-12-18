@@ -24,7 +24,7 @@ final class Sprites {
     static let cellRatio: CGFloat = 1.9
 
     private static let frameCounts = [
-        "walk": Cat.walkFrames, "sleep": Cat.breathFrames, "sit": 11, "run": 4, "groom": 4,
+        "walk": Cat.walkFrames, "sleep": Cat.breathFrames, "doze": 1, "sit": 11, "run": 4, "groom": 4,
         "stretch": 5, "rise": 1, "turn": 2, "stalk": 8, "swat": 1, "held": 12, "fall": 1, "land": 1,
         "ear": 3, "sniff": 4, "roll": 3, "chase": 2, "peek": 2,
     ]

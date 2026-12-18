@@ -106,7 +106,29 @@ for (hour, follow) in [(8, false), (13, false), (20, true), (3, true)] {
 var c = Cat(height: h, pos: CGPoint(x: 900, y: 75)), log: [String] = []; c.pickUp()
 for i in 0..<30 { c.carry(to: CGPoint(x: 900 + CGFloat(i) * 25, y: 75 + CGFloat(i) * 15), dt: 1/60) }
 c.drop(); run(&c, room(dock: dock), 1.9, log: &log); check(log == ["fall", "land", "sit"], "던지기 \(log)")
-c.perform(.sleep, in: room()); c.pet(); check(c.action == .stretch, "깨우기"); c.pet(); check(c.action == .pet, "쓰다듬기")
+var napping = Cat(height: h, pos: CGPoint(x: 900, y: 0))
+napping.perform(.sleep, in: room())
+check(napping.pose.sheet == "doze" && napping.isMoving && !napping.isAsleep, "앉은 자세에서 곧바로 몸을 낮춘다")
+run(&napping, room(), 0.2)
+check(napping.pose.sheet == "doze" && !napping.isAsleep, "몸을 낮춘 뒤 잠깐 머문다")
+check(run(&napping, room(), 0.5) { $0.isAsleep } != nil && napping.pose == Pose(sheet: "sleep", frame: 0) && !napping.isMoving, "잠든 뒤 숨쉬기를 시작한다")
+napping.perform(.sleep, in: room())
+check(napping.isAsleep, "다시 낮잠을 시켜도 누운 자세를 유지한다")
+napping.pet()
+check(napping.action == .stretch && napping.pose.sheet == "doze", "깨우면 낮은 자세에서 고개를 든다")
+check(run(&napping, room(), 1) { $0.pose == Pose(sheet: "stretch", frame: 2) } != nil, "누운 자세에서 앞발을 뻗는다")
+napping.pet()
+check(napping.action == .pet, "쓰다듬기")
+
+for gait in [Action.walk, .run] {
+    var napping = Cat(height: h, pos: CGPoint(x: 900, y: 0))
+    napping.perform(.sleep, in: room())
+    run(&napping, room(), 1)
+    napping.perform(gait, in: room())
+    check(napping.pose.sheet == "doze", "잠에서 깬 직후 낮은 자세를 거친다")
+    check(run(&napping, room(), 0.4) { $0.pose.sheet == "rise" } != nil && napping.pos.x == 900, "일어설 때 발 위치를 유지한다")
+    check(run(&napping, room(), 1) { $0.action == gait } != nil, "일어선 뒤 \(gait) 시작")
+}
 
 // 기립과 방향 전환을 거쳐 달리고, 도착 직전에 속도를 줄인다.
 var turning = Cat(height: h, pos: CGPoint(x: 900, y: 0))

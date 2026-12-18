@@ -141,6 +141,7 @@ import ServiceManagement
             // 드래그와 공중 자세는 입력과 이동에 바로 맞춰 준다.
             if [.held, .fall, .hop].contains(cat.action) { return 0 }
             if old.sheet == "walk" && new.sheet == "run" || old.sheet == "run" && new.sheet == "walk" { return 0 }
+            if old.sheet == "doze" || new.sheet == "doze" { return 0.16 }
             return cat.isMoving ? 0.085 : 0.14
         }
         switch new.sheet {
@@ -177,7 +178,7 @@ import ServiceManagement
             floatTimer = Cat.chompBeat * 0.9
             view.float("쩝", color: .systemOrange, size: h * 0.13,
                        from: CGPoint(x: cell / 2 + cat.facing * h * 0.72, y: h * .random(in: 0.5...0.66)), duration: 0.7)
-        case .sleep:
+        case .sleep where cat.isAsleep:
             floatTimer = 1.6
             view.float("z", color: .systemIndigo, size: h * 0.15,
                        from: CGPoint(x: cell / 2 + cat.facing * h * 0.38, y: h * 0.71), duration: 1.8)
