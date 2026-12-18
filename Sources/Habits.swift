@@ -6,15 +6,15 @@ struct Habits {
     var nap: ClosedRange<CGFloat>            // 한 번 자는 시간(초)
     var zoomies: Int                         // 우다다를 연달아 몇 번까지
 
-    static let plain = Habits(walk: 46, run: 9, climb: 12, chomp: 9, groom: 11, sleep: 8, sit: 5, nap: 20...60, zoomies: 0)
+    // 비중 × 한 번에 걸리는 시간이 실제 비율이 된다. 낮잠은 길어서 비중이 작아도 하루의 대부분을 차지한다.
+    static let plain = Habits(walk: 18, run: 4, climb: 6, chomp: 9, groom: 16, sleep: 20, sit: 27, nap: 90...300, zoomies: 0)
 
-    /// 고양이는 해 뜰 무렵과 저녁에 활발하고, 한낮과 깊은 밤에는 많이 잔다.
+    /// 고양이는 하루의 3분의 2를 잔다. 해 뜰 무렵과 저녁에만 조금 활발하다.
     static func at(hour: Int) -> Habits {
         switch hour {
-        case 6..<10: return Habits(walk: 34, run: 24, climb: 14, chomp: 8, groom: 10, sleep: 3, sit: 7, nap: 15...30, zoomies: 3)
-        case 10..<17: return Habits(walk: 26, run: 5, climb: 14, chomp: 9, groom: 13, sleep: 23, sit: 10, nap: 40...120, zoomies: 0)
-        case 17..<23: return Habits(walk: 32, run: 22, climb: 16, chomp: 9, groom: 10, sleep: 4, sit: 7, nap: 20...40, zoomies: 3)
-        default: return Habits(walk: 14, run: 2, climb: 4, chomp: 6, groom: 10, sleep: 54, sit: 10, nap: 90...300, zoomies: 0)
+        case 6..<10, 17..<23: return Habits(walk: 16, run: 5, climb: 6, chomp: 8, groom: 15, sleep: 24, sit: 26, nap: 120...300, zoomies: 2)
+        case 10..<17: return Habits(walk: 14, run: 2, climb: 6, chomp: 9, groom: 16, sleep: 25, sit: 28, nap: 180...480, zoomies: 0)
+        default: return Habits(walk: 7, run: 1, climb: 2, chomp: 8, groom: 14, sleep: 45, sit: 23, nap: 300...900, zoomies: 0)
         }
     }
 

@@ -11,7 +11,7 @@ rm -rf $app && mkdir -p $app/Contents/MacOS $app/Contents/Resources
 tmp=$(mktemp -d); trap 'rm -rf $tmp' EXIT
 for a in $archs; do swiftc -O -swift-version 5 -target $a-apple-macos14.0 Sources/*.swift -o $tmp/$a; done
 lipo -create $tmp/${^archs} -output $app/Contents/MacOS/DeskCat
-cp -R Resources/cat $app/Contents/Resources/
+cp -R Resources/cat-styles $app/Contents/Resources/
 [[ -f Resources/AppIcon.icns ]] && cp Resources/AppIcon.icns $app/Contents/Resources/
 cat > $app/Contents/Info.plist <<PL
 <?xml version="1.0" encoding="UTF-8"?>

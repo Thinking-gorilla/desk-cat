@@ -1,23 +1,53 @@
 import AppKit
 
-/// Resources/cat/<시트>_<번호>.png 를 읽어 화면 배율에 맞는 크기로 만들어 둔다.
+enum CatStyle: String, CaseIterable {
+    case realistic, animated, scout
+    case tangerine, ink, moss, cobalt, peach
+
+    var title: String {
+        switch self {
+        case .realistic: return "실사풍"
+        case .animated: return "애니메이션풍"
+        case .scout: return "꼬마 탐험가"
+        case .tangerine: return "귤떡"
+        case .ink: return "먹물"
+        case .moss: return "이끼"
+        case .cobalt: return "파랑 네모"
+        case .peach: return "복숭아"
+        }
+    }
+}
+
+/// 선택한 외형의 그림을 읽어 화면 배율에 맞는 크기로 만들어 둔다.
 final class Sprites {
     /// 그림 한 칸의 한 변 = 서 있는 키 × cellRatio. art/build.py 의 값과 같아야 한다.
     static let cellRatio: CGFloat = 1.9
 
+    private static let frameCounts = [
+        "walk": Cat.walkFrames, "sleep": Cat.breathFrames, "sit": 11, "run": 4, "groom": 4,
+        "stretch": 5, "rise": 1, "turn": 2, "stalk": 8, "swat": 1, "held": 12, "fall": 1, "land": 1,
+        "ear": 3, "sniff": 4, "roll": 3, "chase": 2, "peek": 2,
+    ]
+
+    let style: CatStyle
     private var source: [String: CGImage] = [:]
     private var scaled: [String: CGImage] = [:]
     private var masks: [String: [UInt8]] = [:]
     private var pixels = 0
 
-    init?() {
-        guard let dir = Bundle.main.resourceURL?.appendingPathComponent("cat"),
-              let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { return nil }
-        for f in files where f.pathExtension == "png" {
-            guard let src = CGImageSourceCreateWithURL(f as CFURL, nil), let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else { continue }
-            source[f.deletingPathExtension().lastPathComponent] = img
+    init?(style: CatStyle) {
+        self.style = style
+        guard let dir = Bundle.main.resourceURL?.appendingPathComponent("cat-styles", isDirectory: true)
+            .appendingPathComponent(style.rawValue, isDirectory: true) else { return nil }
+        for (sheet, count) in Self.frameCounts {
+            for frame in 0..<count {
+                let key = "\(sheet)_\(frame)"
+                let file = dir.appendingPathComponent("\(key).png")
+                guard let src = CGImageSourceCreateWithURL(file as CFURL, nil),
+                      let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return nil }
+                source[key] = img
+            }
         }
-        if source.isEmpty { return nil }
     }
 
     func prepare(pixels n: Int) {
@@ -46,7 +76,7 @@ final class Sprites {
     }
 }
 
-protocol CatViewDelegate: AnyObject {
+@MainActor protocol CatViewDelegate: AnyObject {
     func catPressed(at p: CGPoint)
     func catDragged(to p: CGPoint)
     func catReleased()
@@ -76,13 +106,15 @@ final class CatView: NSView {
         CATransaction.commit()
     }
 
-    /// fade: 자세가 크게 바뀔 때 짧게 겹쳐 넘긴다.
-    func show(_ image: CGImage?, facing: CGFloat, fade: Bool) {
+    /// 연속 자세 사이를 지정한 시간만큼 짧게 겹쳐 넘긴다.
+    func show(_ image: CGImage?, facing: CGFloat, fade: CFTimeInterval, refresh: Bool = false) {
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        if fade {
-            let t = CATransition(); t.type = .fade; t.duration = 0.14
+        if refresh || (fade == 0 && facing != body.transform.m11) {
+            body.removeAnimation(forKey: "fade")
+        } else if fade > 0 {
+            let t = CATransition(); t.type = .fade; t.duration = fade
             body.add(t, forKey: "fade")
-        } else if facing != body.transform.m11 { body.removeAnimation(forKey: "fade") }
+        }
         body.contents = image
         body.transform = CATransform3DMakeScale(facing, 1, 1)
         CATransaction.commit()

@@ -45,35 +45,41 @@ private final class BubbleButton: NSButton {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// 고양이 머리 위 말풍선. 쉬는 시간을 알릴 때 쓴다.
+/// 고양이 머리 위 말풍선. 제목과 설명, 버튼 두 개.
 final class Bubble: NSView {
     private let panel: NSPanel
-    private let label = NSTextField(labelWithString: "")
+    private let title = NSTextField(labelWithString: "")
+    private let detail = NSTextField(labelWithString: "")
+    private let left = BubbleButton(), right = BubbleButton()
     private let tail: CGFloat = 12
-    var onRest: () -> Void = {}
-    var onLater: () -> Void = {}
+    var onLeft: () -> Void = {}
+    var onRight: () -> Void = {}
     var isVisible: Bool { panel.isVisible }
 
     init() {
-        let size = CGSize(width: 268, height: 108)
+        let size = CGSize(width: 290, height: 122)
         panel = overlayPanel(size, level: .statusBar)
         super.init(frame: CGRect(origin: .zero, size: size))
         panel.hasShadow = true
         panel.contentView = self
 
-        label.font = .systemFont(ofSize: 14, weight: .semibold)
-        label.alignment = .center
-        label.maximumNumberOfLines = 2
-        label.frame = CGRect(x: 12, y: tail + 44, width: size.width - 24, height: 40)
-        addSubview(label)
-        let later = BubbleButton(title: "10분 뒤에", target: self, action: #selector(laterPressed))
-        let rest = BubbleButton(title: "쉬러 갈게", target: self, action: #selector(restPressed))
-        for (i, b) in [later, rest].enumerated() {
+        title.font = .systemFont(ofSize: 14, weight: .semibold)
+        title.frame = CGRect(x: 14, y: tail + 82, width: size.width - 28, height: 19)
+        detail.font = .systemFont(ofSize: 12.5)
+        detail.maximumNumberOfLines = 2
+        detail.lineBreakMode = .byWordWrapping
+        detail.cell?.truncatesLastVisibleLine = true
+        detail.frame = CGRect(x: 14, y: tail + 45, width: size.width - 28, height: 34)
+        for l in [title, detail] { l.alignment = .center; addSubview(l) }
+        title.lineBreakMode = .byTruncatingTail
+        for (i, b) in [left, right].enumerated() {
             b.bezelStyle = .push
-            b.frame = CGRect(x: 16 + CGFloat(i) * 122, y: tail + 8, width: 114, height: 30)
+            b.target = self
+            b.action = i == 0 ? #selector(leftPressed) : #selector(rightPressed)
+            b.frame = CGRect(x: 16 + CGFloat(i) * 133, y: tail + 8, width: 125, height: 30)
             addSubview(b)
         }
-        rest.bezelColor = .controlAccentColor
+        right.bezelColor = .controlAccentColor
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -89,8 +95,9 @@ final class Bubble: NSView {
     }
 
     /// p: 말풍선 꼬리 끝이 가리킬 자리
-    func show(_ text: String, at p: CGPoint) {
-        label.stringValue = text
+    func show(_ text: String, _ more: String, buttons: (String, String), at p: CGPoint) {
+        title.stringValue = text; detail.stringValue = more
+        left.title = buttons.0; right.title = buttons.1
         panel.setFrameOrigin(CGPoint(x: (p.x - bounds.width / 2).rounded(), y: p.y.rounded()))
         panel.alphaValue = 0
         panel.orderFrontRegardless()
@@ -98,6 +105,6 @@ final class Bubble: NSView {
     }
     func hide() { panel.orderOut(nil) }
 
-    @objc private func laterPressed() { onLater() }
-    @objc private func restPressed() { onRest() }
+    @objc private func leftPressed() { onLeft() }
+    @objc private func rightPressed() { onRight() }
 }
